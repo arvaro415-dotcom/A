@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1117">
+  <title>Dibuja una flor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101827;
+      --panel: #151821;
+      --panel-soft: #191c26;
+      --line: rgba(244, 244, 246, .1);
+      --text: #f4f4f6;
+      --muted: #a4a5b0;
+      --gold: #e2b86b;
+      --violet: #9a8bff;
+      --serif: Arial, Helvetica, sans-serif;
+      --mono: Arial, Helvetica, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { min-width: 320px; background: var(--bg); scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image: none;
+      font: 16px/1.6 Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+    button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      min-height: 100vh;
+      min-height: 100svh;
+      flex-direction: column;
+      align-items: center;
+      padding: 34px 24px 24px;
+    }
+
+    main { width: min(100%, 760px); flex: 1; display: grid; align-items: center; padding: 36px 0; }
+    .scene { display: none; animation: arrive .55s cubic-bezier(.2,.7,.2,1) both; }
+    .scene.active { display: block; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--gold);
+      font: 500 .72rem/1.4 var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    h1, h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      letter-spacing: -.035em;
+      line-height: 1.12;
+    }
+    h1 { max-width: 650px; font-size: clamp(2.4rem, 7vw, 4.5rem); }
+    h2 { font-size: clamp(2rem, 5vw, 3.2rem); }
+    .intro, .body-copy { max-width: 590px; color: var(--muted); }
+    .intro { margin: 17px 0 27px; font-size: 1rem; }
+
+    .canvas-frame {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #131e2d;
+      box-shadow: 0 18px 60px rgba(0,0,0,.2);
+    }
+    canvas { position: relative; z-index: 2; display: block; width: 100%; height: clamp(230px, 39vw, 310px); touch-action: none; cursor: crosshair; }
+    .flower-guide { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; padding: 8px; pointer-events: none; }
+    .canvas-hint { position: absolute; right: 15px; bottom: 11px; color: rgba(244,244,246,.34); font: .65rem var(--mono); pointer-events: none; }
+
+    .progress-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 15px 1px 22px; color: var(--muted); font: .74rem var(--mono); }
+    .progress-track { height: 3px; flex: 1; overflow: hidden; border-radius: 9px; background: rgba(255,255,255,.1); }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--violet), var(--gold)); transition: width .2s ease; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+    .button {
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 10px 19px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      color: #17151a;
+      background: var(--gold);
+      font-size: .91rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease, opacity .18s ease;
+    }
+    .button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 22px rgba(226,184,107,.16); }
+    .button:active:not(:disabled) { transform: translateY(0); }
+    .body-copy { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.85; }
+    .link-button { text-decoration: none; }
+
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (min-width: 561px) and (max-width: 900px) {
+      .shell { padding: 30px clamp(30px, 6vw, 64px); }
+      main { width: min(100%, 820px); padding: 32px 0; }
+      h1 { font-size: clamp(3rem, 7vw, 4.2rem); }
+      .canvas-frame canvas { height: clamp(320px, 45svh, 440px); }
+      .intro { max-width: 620px; font-size: 1.05rem; }
+    }
+
+    @media (max-width: 560px) {
+      .shell { padding: 18px 16px 22px; }
+      main { width: 100%; padding: 22px 0; }
+      h1 { font-size: clamp(2.35rem, 11vw, 3.4rem); }
+      h2 { font-size: clamp(2rem, 9vw, 2.8rem); }
+      .eyebrow { margin-bottom: 10px; font-size: .68rem; }
+      .intro { margin: 13px 0 19px; font-size: .94rem; }
+      .canvas-frame { border-radius: 12px; }
+      .canvas-frame canvas { height: clamp(280px, 62svh, 430px); }
+      .flower-guide { padding: 3px; }
+      .canvas-hint { right: 10px; bottom: 8px; font-size: .58rem; }
+      .progress-row { gap: 8px; margin: 12px 1px 18px; font-size: .65rem; }
+      .actions { gap: 10px; margin-top: 21px; }
+      .button { min-height: 48px; padding: 11px 16px; font-size: .9rem; }
+    }
+
+    @media (max-width: 560px) and (orientation: landscape) and (max-height: 500px) {
+      .shell { padding-top: 12px; padding-bottom: 12px; }
+      main { padding: 12px 0; }
+      .canvas-frame canvas { height: 54svh; min-height: 190px; max-height: 260px; }
+      .intro { margin-bottom: 12px; }
+    }
+
+    @media (min-width: 901px) {
+      .canvas-frame canvas { height: clamp(280px, 36vh, 360px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <main>
+      <section class="scene active" id="scene-1" aria-labelledby="title-1">
+        <p class="eyebrow">UN MOMENTO PARA DIBUJAR</p>
+        <h1 id="title-1">Dibuja una flor.</h1>
+        <p class="intro">Pinta pétalos, un tallo y unas hojas. No tiene que quedar perfecta; hazla a tu manera.</p>
+        <div class="canvas-frame">
+          <svg class="flower-guide" viewBox="0 0 720 310" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <g fill="none" stroke="rgba(226,184,107,.42)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 8">
+              <path d="M360 112 C345 99 322 79 333 60 C345 40 369 61 360 91 C354 64 375 39 389 58 C402 78 377 99 360 112 C382 101 410 91 419 109 C429 131 399 142 369 118 C392 135 411 158 396 174 C380 190 357 164 360 124 C358 159 349 190 327 187 C304 184 307 151 351 119 C325 141 297 152 285 132 C273 112 301 94 351 108"/>
+              <circle cx="360" cy="111" r="13"/>
+              <path d="M360 124 C359 166 361 211 360 270"/>
+              <path d="M359 202 C345 179 315 178 306 191 C298 204 328 221 359 210 C376 190 401 188 411 201 C420 214 390 229 360 216"/>
+            </g>
+            <circle cx="360" cy="111" r="3" fill="rgba(226,184,107,.55)"/>
+          </svg>
+          <canvas id="canvas" aria-label="Lienzo interactivo para seguir el contorno de una flor con el ratón, el dedo o el teclado." aria-describedby="canvasInstructions" role="application" tabindex="0"></canvas>
+          <span class="sr-only" id="canvasInstructions">Sigue la guía tenue para dibujar los pétalos, el tallo y las hojas. Usa el ratón o el dedo; con el teclado, las flechas trazan y la barra espaciadora o Enter pinta un punto.</span>
+          <span class="canvas-hint" aria-hidden="true">PÉTALOS · TALLO · HOJAS</span>
+        </div>
+        <div class="progress-row">
+          <span>Tu dibujo: <span id="progressText">0%</span></span>
+          <div class="progress-track" role="progressbar" aria-label="Progreso del lienzo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span>listo</span>
+        </div>
+        <div class="actions">
+          <button class="button" id="continue1" type="button" disabled>Continuar <span aria-hidden="true">→</span></button>
+          <span id="canvasHint">Unos trazos bastan.</span>
+        </div>
+      </section>
+
+      <section class="scene" id="scene-2" aria-labelledby="title-2" aria-hidden="true">
+        <p class="eyebrow">02 — PARA TI</p>
+        <h2 id="title-2">Te dejé algo aquí.</h2>
+        <p class="body-copy" style="margin-top:18px">Cuando quieras, puedes verlo.</p>
+        <div class="actions">
+          <a class="button link-button" href="https://canva.link/558f73mw9ih1o4a">Abrir <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d", { alpha: true, willReadFrequently: true });
+      const progressFill = document.getElementById("progressFill");
+      const progressText = document.getElementById("progressText");
+      const progressBar = document.getElementById("progressBar");
+      const continueButton = document.getElementById("continue1");
+      const scenes = Array.from(document.querySelectorAll(".scene"));
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const strokes = [];
+      const brushParticles = [];
+      let activeStroke = null;
+      let canvasWidth = 0;
+      let canvasHeight = 0;
+      let progress = 0;
+      let keyboardPoint = { x: .5, y: .5 };
+      let brushParticleFrame = 0;
+      let lastParticleTick = 0;
+
+      function resizeCanvas() {
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 3);
+        canvasWidth = bounds.width;
+        canvasHeight = bounds.height;
+        canvas.width = Math.round(canvasWidth * ratio);
+        canvas.height = Math.round(canvasHeight * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        redraw();
+        updateProgress();
+      }
+
+      function drawStroke(points) {
+        if (!points.length) return;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        if (points.length === 1) {
+          const point = points[0];
+          const glow = ctx.createRadialGradient(point.x * canvasWidth, point.y * canvasHeight, 0, point.x * canvasWidth, point.y * canvasHeight, 20);
+          glow.addColorStop(0, "rgba(255,232,174,.95)");
+          glow.addColorStop(.28, "rgba(226,184,107,.75)");
+          glow.addColorStop(1, "rgba(124,106,242,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(point.x * canvasWidth, point.y * canvasHeight, 20, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x * canvasWidth, points[0].y * canvasHeight);
+          for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x * canvasWidth, points[i].y * canvasHeight);
+          ctx.shadowBlur = 17;
+          ctx.shadowColor = "rgba(124,106,242,.72)";
+          ctx.strokeStyle = "rgba(226,184,107,.82)";
+          ctx.lineWidth = 15;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(255,232,174,.82)";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function redraw() {
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        strokes.forEach(drawStroke);
+        if (activeStroke) drawStroke(activeStroke);
+        brushParticles.forEach(particle => {
+          ctx.globalAlpha = particle.life * .7;
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x * canvasWidth, particle.y * canvasHeight, particle.radius, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function addBrushParticles(point) {
+        for (let i = 0; i < 2; i++) {
+          brushParticles.push({
+            x: point.x + (Math.random() - .5) * .025,
+            y: point.y + (Math.random() - .5) * .025,
+            vx: (Math.random() - .5) * .0007,
+            vy: -.0005 - Math.random() * .001,
+            radius: 1 + Math.random() * 2,
+            life: 1,
+            color: Math.random() > .5 ? "#e2b86b" : "#9a8bff"
+          });
+        }
+        if (brushParticles.length > 80) brushParticles.splice(0, brushParticles.length - 80);
+        if (!prefersReducedMotion && !brushParticleFrame) {
+          lastParticleTick = 0;
+          brushParticleFrame = requestAnimationFrame(animateBrushParticles);
+        } else if (prefersReducedMotion) {
+          redraw();
+        }
+      }
+
+      function animateBrushParticles(time) {
+        const elapsed = lastParticleTick ? Math.min((time - lastParticleTick) / 16.67, 2) : 1;
+        lastParticleTick = time;
+        brushParticles.forEach(particle => {
+          particle.x += particle.vx * elapsed;
+          particle.y += particle.vy * elapsed;
+          particle.life -= .012 * elapsed;
+        });
+        for (let i = brushParticles.length - 1; i >= 0; i--) {
+          if (brushParticles[i].life <= 0) brushParticles.splice(i, 1);
+        }
+        redraw();
+        if (brushParticles.length) brushParticleFrame = requestAnimationFrame(animateBrushParticles);
+        else brushParticleFrame = 0;
+      }
+
+      function updateProgress() {
+        const drawnPoints = strokes.reduce((total, stroke) => total + stroke.length, 0)
+          + (activeStroke ? activeStroke.length : 0);
+        progress = Math.min(100, Math.round(drawnPoints / 18 * 100));
+        progressText.textContent = progress + "%";
+        progressFill.style.width = progress + "%";
+        progressBar.setAttribute("aria-valuenow", String(progress));
+        if (progress >= 65 && continueButton.disabled) {
+          continueButton.disabled = false;
+          document.getElementById("canvasHint").textContent = "¡Tu flor está lista!";
+        }
+      }
+
+      function pointFromEvent(event) {
+        const bounds = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+          y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+        };
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        if (event.button !== undefined && event.button !== 0) return;
+        event.preventDefault();
+        canvas.setPointerCapture(event.pointerId);
+        activeStroke = [pointFromEvent(event)];
+        addBrushParticles(activeStroke[0]);
+        redraw();
+        updateProgress();
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (!activeStroke) return;
+        const point = pointFromEvent(event);
+        activeStroke.push(point);
+        addBrushParticles(point);
+        redraw();
+        updateProgress();
+      });
+      function finishStroke() {
+        if (!activeStroke) return;
+        strokes.push(activeStroke);
+        activeStroke = null;
+        redraw();
+        updateProgress();
+      }
+      canvas.addEventListener("pointerup", finishStroke);
+      canvas.addEventListener("pointercancel", finishStroke);
+      canvas.addEventListener("keydown", event => {
+        const moves = {
+          ArrowUp: [0, -.035],
+          ArrowDown: [0, .035],
+          ArrowLeft: [-.035, 0],
+          ArrowRight: [.035, 0]
+        };
+        if (moves[event.key]) {
+          event.preventDefault();
+          const previous = keyboardPoint;
+          keyboardPoint = {
+            x: Math.max(0, Math.min(1, previous.x + moves[event.key][0])),
+            y: Math.max(0, Math.min(1, previous.y + moves[event.key][1]))
+          };
+          strokes.push([previous, keyboardPoint]);
+          addBrushParticles(keyboardPoint);
+          redraw();
+          updateProgress();
+        } else if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          strokes.push([keyboardPoint]);
+          addBrushParticles(keyboardPoint);
+          redraw();
+          updateProgress();
+        }
+      });
+      window.addEventListener("resize", resizeCanvas);
+      if ("ResizeObserver" in window) new ResizeObserver(resizeCanvas).observe(canvas);
+
+      function showScene(number) {
+        scenes.forEach((scene, index) => {
+          const active = index === number - 1;
+          scene.classList.toggle("active", active);
+          scene.setAttribute("aria-hidden", String(!active));
+        });
+        document.querySelector(".shell").scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+        const heading = document.getElementById("title-" + number);
+        if (heading) heading.setAttribute("tabindex", "-1"), heading.focus({ preventScroll: true });
+      }
+
+      continueButton.addEventListener("click", () => { if (!continueButton.disabled) showScene(2); });
+
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
